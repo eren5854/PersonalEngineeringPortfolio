@@ -27,7 +27,8 @@ public static class AuthCookie
         response.Cookies.Append(Name, token, new CookieOptions
         {
             HttpOnly = true,
-            Secure = response.HttpContext.Request.IsHttps || !IsDevelopment(response.HttpContext),
+            // HTTPS'te (proxy arkasında X-Forwarded-Proto ile de) Secure olur; düz HTTP'de tarayıcı cookie'yi reddetmesin
+            Secure = response.HttpContext.Request.IsHttps,
             SameSite = SameSiteMode.Strict,
             Path = "/",
             IsEssential = true,
