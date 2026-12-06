@@ -64,12 +64,11 @@ builder.Services
     {
         // Güçlü şifre politikası
         options.Password.RequiredLength = 10;
-        options.Password.RequireDigit = true;
-        options.Password.RequireLowercase = true;
-        options.Password.RequireUppercase = true;
-        options.Password.RequireNonAlphanumeric = true;
-        options.Password.RequiredUniqueChars = 4;
-
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequiredUniqueChars = 1;
         options.User.RequireUniqueEmail = true;
         options.SignIn.RequireConfirmedEmail = false; // e-posta onay akışı yok
 
