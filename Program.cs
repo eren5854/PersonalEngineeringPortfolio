@@ -1,6 +1,7 @@
 using DotNetEnv;
 using ED.GenericRepository;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,34 @@ using Scrutor;
 Env.TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Docker / internal proxy ağları için KnownNetworks ve KnownProxies temizlenir
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Configuration.AddEnvironmentVariables();
+
+// ---------- CORS ----------
+const string PortfolioCorsPolicy = "PortfolioCorsPolicy";
+
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>()
+    ?? ["https://erendelibas.com", "https://www.erendelibas.com"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(PortfolioCorsPolicy, policy =>
+    {
+        policy
+            .WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials(); // HttpOnly cookie / kimlik doğrulama kullanıldığı için
+    });
+});
 
 // Kestrel: "Server: Kestrel" başlığını gizle, istek gövdesini sınırla
 builder.WebHost.ConfigureKestrel(options =>
@@ -74,9 +102,8 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.Name = "portfolio_af";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
-        ? CookieSecurePolicy.SameAsRequest
-        : CookieSecurePolicy.Always;
+    // HTTPS isteklerinde (proxy arkasında X-Forwarded-Proto ile de) Secure olur; düz HTTP'de hata fırlatmaz
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 });
 builder.Services.AddPortfolioRateLimiting();      // Extensions/SecurityExtensions.cs
 
@@ -126,6 +153,8 @@ if (!builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();
@@ -144,6 +173,7 @@ app.UseSecurityHeaders();                         // Extensions/SecurityExtensio
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseCors(PortfolioCorsPolicy);
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
