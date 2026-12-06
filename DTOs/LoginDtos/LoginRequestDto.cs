@@ -1,6 +1,7 @@
-﻿namespace PersonalEngineeringPortfolio.DTOs.LoginDtos;
+namespace PersonalEngineeringPortfolio.DTOs.LoginDtos;
 
 public sealed record LoginRequestDto(
     string EmailOrUserName,
-    string Password
+    string Password,
+    bool RememberMe = false
 );

@@ -363,3 +363,5 @@ MigrationBackup/
 FodyWeavers.xsd
 
 .env
+# Admin panelinden yüklenen görseller (kullanıcı içeriği)
+wwwroot/uploads/

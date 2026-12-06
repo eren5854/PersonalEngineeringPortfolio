@@ -1,0 +1,45 @@
+@model ContactMessage
+@{
+    ViewData["Title"] = "Mesaj";
+    ViewData["Section"] = "Messages";
+    ViewData["Crumb"] = "Mesajlar";
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    string replySubject = Uri.EscapeDataString("Re: Portfolyo mesajınız");
+}
+
+<section class="page-head">
+    <div>
+        <a class="back-link" asp-action="Index"><svg class="i"><use href="#i-left" /></svg>Mesajlar</a>
+        <h1>@Model.Name</h1>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-primary" href="mailto:@Model.Email?subject=@replySubject">
+            <svg class="i"><use href="#i-reply" /></svg><span>E-posta ile yanıtla</span>
+        </a>
+    </div>
+</section>
+
+<article class="panel message-view">
+    <header class="message-head">
+        <span class="avatar lg">@(Model.Name.Length > 0 ? Model.Name[..1].ToUpper(culture) : "?")</span>
+        <div>
+            <strong>@Model.Name</strong>
+            <a class="cell-link" href="mailto:@Model.Email">@Model.Email</a>
+        </div>
+        <time class="cell-muted" datetime="@Model.CreatedAt.ToString("o")">
+            <svg class="i"><use href="#i-clock" /></svg>@Model.CreatedAt.ToLocalTime().ToString("dd MMMM yyyy, HH:mm", culture)
+        </time>
+    </header>
+
+    @* Mesaj metni HTML olarak değil düz metin olarak gösterilir (Razor otomatik encode eder) *@
+    <div class="message-body">@Model.Message</div>
+
+    <footer class="form-actions">
+        <form method="post" asp-action="SetRead" asp-route-id="@Model.Id" asp-route-isRead="false">
+            <button class="btn btn-ghost" type="submit"><svg class="i"><use href="#i-eye-off" /></svg><span>Okunmadı işaretle</span></button>
+        </form>
+        <form method="post" asp-action="Delete" asp-route-id="@Model.Id" data-confirm="Bu mesaj silinecek. Bu işlem geri alınamaz.">
+            <button class="btn btn-danger" type="submit"><svg class="i"><use href="#i-trash" /></svg><span>Sil</span></button>
+        </form>
+    </footer>
+</article>

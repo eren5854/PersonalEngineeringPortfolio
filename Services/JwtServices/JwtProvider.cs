@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using PersonalEngineeringPortfolio.DTOs.LoginDtos;
+using PersonalEngineeringPortfolio.Extensions;
 using PersonalEngineeringPortfolio.Models;
 using PersonalEngineeringPortfolio.Options;
 using System.IdentityModel.Tokens.Jwt;
@@ -10,20 +10,22 @@ using System.Text;
 
 namespace PersonalEngineeringPortfolio.Services.JwtServices;
 
-internal sealed class JwtProvider(
-    IOptions<JwtOption> jwtOption,
-    UserManager<AppUser> userManager) : IJwtProvider
+internal sealed class JwtProvider(IOptions<JwtOption> jwtOption) : IJwtProvider
 {
-    public async Task<LoginResponseDto> CreateToken(AppUser user)
+    public LoginResponseDto CreateToken(AppUser user, TimeSpan lifetime)
     {
-        List<Claim> claims = new()
-        {
-            new Claim("Id", user.Id.ToString()),
-            new Claim("Email",  user.Email ?? ""),
-            new Claim("UserName", user.UserName ?? "")
-        };
+        List<Claim> claims =
+        [
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(AuthCookie.IdClaim, user.Id.ToString()),
+            new(AuthCookie.EmailClaim, user.Email ?? string.Empty),
+            new(AuthCookie.UserNameClaim, user.UserName ?? string.Empty),
+            // Şifre değişince security stamp değişir ve bu token otomatik geçersiz olur
+            new(AuthCookie.SecurityStampClaim, user.SecurityStamp ?? string.Empty)
+        ];
 
-        DateTime expires = DateTime.UtcNow.AddMonths(6);
+        DateTime now = DateTime.UtcNow;
+        DateTime expires = now.Add(lifetime);
 
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOption.Value.SecretKey));
 
@@ -31,22 +33,11 @@ internal sealed class JwtProvider(
             issuer: jwtOption.Value.Issuer,
             audience: jwtOption.Value.Audience,
             claims: claims,
-            notBefore: DateTime.UtcNow,
+            notBefore: now,
             expires: expires,
             signingCredentials: new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha512));
 
-        JwtSecurityTokenHandler handler = new();
-
-        string token = handler.WriteToken(jwtSecurityToken);
-
-        string refreshToken = Guid.NewGuid().ToString();
-        DateTime refreshToneExpires = expires;
-
-        //user.RefreshToken = refreshToken;
-        //user.RefreshTokenExpires = refreshToneExpires;
-
-        await userManager.UpdateAsync(user);
-
-        return new(token, refreshToken, refreshToneExpires);
+        string token = new JwtSecurityTokenHandler().WriteToken(jwtSecurityToken);
+        return new LoginResponseDto(token, expires);
     }
 }

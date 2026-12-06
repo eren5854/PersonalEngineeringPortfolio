@@ -1,0 +1,90 @@
+@model MessagesViewModel
+@{
+    ViewData["Title"] = "Mesajlar";
+    ViewData["Section"] = "Messages";
+    var culture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+    var filters = new[] { ("all", "Tümü"), ("unread", "Okunmamış"), ("read", "Okunmuş") };
+}
+
+<section class="page-head">
+    <div>
+        <h1>Mesajlar</h1>
+        <p>Sitedeki iletişim terminalinden gönderilen mesajlar.</p>
+    </div>
+</section>
+
+<div class="panel">
+    <div class="panel-toolbar">
+        <div class="segmented" role="tablist" aria-label="Mesaj filtresi">
+            @foreach (var (key, label) in filters)
+            {
+                <a class="@(Model.Filter == key ? "active" : "")" role="tab" aria-selected="@(Model.Filter == key ? "true" : "false")"
+                   asp-action="Index" asp-route-filter="@(key == "all" ? null : key)" asp-route-q="@Model.Query">@label</a>
+            }
+        </div>
+        <form class="search" method="get" asp-action="Index" role="search">
+            <svg class="i"><use href="#i-search" /></svg>
+            @if (Model.Filter != "all")
+            {
+                <input type="hidden" name="filter" value="@Model.Filter">
+            }
+            <input type="search" name="q" value="@Model.Query" placeholder="İsim, e-posta veya mesajda ara…" maxlength="100" aria-label="Mesajlarda ara">
+        </form>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty">
+            <div class="empty-icon"><svg class="i"><use href="#i-inbox" /></svg></div>
+            <h3>@(string.IsNullOrWhiteSpace(Model.Query) ? "Gelen kutusu boş" : "Sonuç bulunamadı")</h3>
+            <p>@(string.IsNullOrWhiteSpace(Model.Query) ? "Ziyaretçilerin gönderdiği mesajlar burada listelenecek." : "Farklı bir arama terimi deneyin.")</p>
+        </div>
+    }
+    else
+    {
+        <ul class="inbox">
+            @foreach (var message in Model.Items)
+            {
+                <li class="@(message.IsRead ? "" : "unread")">
+                    <a class="inbox-main" asp-action="Detail" asp-route-id="@message.Id">
+                        <span class="avatar">@(message.Name.Length > 0 ? message.Name[..1].ToUpper(culture) : "?")</span>
+                        <span class="inbox-body">
+                            <span class="inbox-top">
+                                <strong>@message.Name</strong>
+                                <span class="cell-muted">&lt;@message.Email&gt;</span>
+                            </span>
+                            <span class="inbox-text">@message.Message</span>
+                        </span>
+                        <time datetime="@message.CreatedAt.ToString("o")">@message.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm", culture)</time>
+                    </a>
+                    <div class="row-actions">
+                        <form method="post" asp-action="SetRead" asp-route-id="@message.Id" asp-route-isRead="@(!message.IsRead)"
+                              asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)">
+                            <button class="icon-btn" type="submit" title="@(message.IsRead ? "Okunmadı işaretle" : "Okundu işaretle")" aria-label="@(message.IsRead ? "Okunmadı işaretle" : "Okundu işaretle")">
+                                <svg class="i"><use href="#i-@(message.IsRead ? "eye-off" : "eye")" /></svg>
+                            </button>
+                        </form>
+                        <form method="post" asp-action="Delete" asp-route-id="@message.Id" data-confirm="@message.Name adlı kişinin mesajı silinecek.">
+                            <button class="icon-btn danger" type="submit" title="Sil" aria-label="Sil"><svg class="i"><use href="#i-trash" /></svg></button>
+                        </form>
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="Sayfalar">
+                <a class="btn btn-ghost btn-sm @(Model.Page <= 1 ? "disabled" : "")" asp-action="Index" asp-route-page="@(Model.Page - 1)"
+                   asp-route-filter="@(Model.Filter == "all" ? null : Model.Filter)" asp-route-q="@Model.Query" aria-disabled="@(Model.Page <= 1 ? "true" : null)">
+                    <svg class="i"><use href="#i-left" /></svg>Önceki
+                </a>
+                <span class="cell-muted">Sayfa @Model.Page / @Model.TotalPages · @Model.Total mesaj</span>
+                <a class="btn btn-ghost btn-sm @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Index" asp-route-page="@(Model.Page + 1)"
+                   asp-route-filter="@(Model.Filter == "all" ? null : Model.Filter)" asp-route-q="@Model.Query" aria-disabled="@(Model.Page >= Model.TotalPages ? "true" : null)">
+                    Sonraki<svg class="i"><use href="#i-right" /></svg>
+                </a>
+            </nav>
+        }
+    }
+</div>

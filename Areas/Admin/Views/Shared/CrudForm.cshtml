@@ -1,0 +1,158 @@
+@model CrudFormViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Section"] = Model.Section;
+    ViewData["Crumb"] = Model.Subtitle;
+}
+
+<section class="page-head">
+    <div>
+        @if (Model.BackUrl is not null)
+        {
+            <a class="back-link" href="@Model.BackUrl"><svg class="i"><use href="#i-left" /></svg>@Model.Subtitle</a>
+        }
+        <h1>@Model.Title</h1>
+        @if (Model.BackUrl is null && Model.Subtitle is not null)
+        {
+            <p>@Model.Subtitle</p>
+        }
+    </div>
+    @if (Model.UpdatedAt is DateTime updated)
+    {
+        <span class="pill pill-muted"><svg class="i"><use href="#i-clock" /></svg>Son güncelleme: @updated.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+    }
+</section>
+
+<form method="post" action="@Model.FormAction" enctype="@(Model.HasFile ? "multipart/form-data" : "application/x-www-form-urlencoded")"
+      class="panel form-panel" data-dirty-check novalidate>
+    @Html.AntiForgeryToken()
+
+    @if (Model.FormErrors.Count > 0)
+    {
+        <div class="alert alert-error" role="alert">
+            <svg class="i"><use href="#i-alert" /></svg>
+            <div>@foreach (var error in Model.FormErrors)
+                {
+                    <div>@error</div>
+                }</div>
+        </div>
+    }
+    else if (Model.Fields.Any(f => f.Errors.Count > 0))
+    {
+        <div class="alert alert-error" role="alert">
+            <svg class="i"><use href="#i-alert" /></svg>
+            <div>Lütfen işaretli alanları kontrol edin.</div>
+        </div>
+    }
+
+    <div class="form-grid">
+        @foreach (var field in Model.Fields)
+        {
+            bool invalid = field.Errors.Count > 0;
+            string describedBy = $"{field.Id}_hint {field.Id}_err";
+            <div class="field @(field.Def.Wide || field.Def.Kind is FieldKind.TextArea ? "wide" : "") @(field.Def.Kind == FieldKind.Toggle ? "field-toggle" : "") @(invalid ? "invalid" : "")">
+                @switch (field.Def.Kind)
+                {
+                    case FieldKind.Toggle:
+                        <label class="switch" for="@field.Id">
+                            <input type="checkbox" id="@field.Id" name="@field.Def.Name" value="true" checked="@field.Checked" aria-describedby="@describedBy">
+                            <input type="hidden" name="@field.Def.Name" value="false">
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                            <span class="switch-label">@field.Label</span>
+                        </label>
+                        break;
+
+                    case FieldKind.Image:
+                        <span class="label">@field.Label</span>
+                        <div class="upload" data-upload>
+                            <div class="upload-preview">
+                                @if (!string.IsNullOrEmpty(field.Value))
+                                {
+                                    <img src="@field.Value" alt="Mevcut görsel" data-preview>
+                                }
+                                else
+                                {
+                                    <img alt="" data-preview hidden>
+                                    <span class="upload-placeholder" data-placeholder><svg class="i"><use href="#i-image" /></svg></span>
+                                }
+                            </div>
+                            <div class="upload-body">
+                                <label class="btn btn-ghost btn-sm" for="@field.Id">
+                                    <svg class="i"><use href="#i-image" /></svg><span>@(string.IsNullOrEmpty(field.Value) ? "Görsel seç" : "Değiştir")</span>
+                                </label>
+                                <input class="sr-only" type="file" id="@field.Id" name="@(field.Def.Name)File" accept="image/jpeg,image/png,image/webp,image/gif" data-max="5242880" aria-describedby="@describedBy">
+                                @if (!string.IsNullOrEmpty(field.Value))
+                                {
+                                    <label class="check">
+                                        <input type="checkbox" name="Remove@(field.Def.Name)" value="true" data-remove>
+                                        <span>Görseli kaldır</span>
+                                    </label>
+                                }
+                                <small class="upload-name" data-filename>Dosya seçilmedi</small>
+                            </div>
+                        </div>
+                        break;
+
+                    case FieldKind.TextArea:
+                        <label class="label" for="@field.Id">@field.Label @if (field.Required) { <b class="req">*</b> }</label>
+                        <textarea id="@field.Id" name="@field.Def.Name" rows="@field.Def.Rows" maxlength="@field.MaxLength" required="@field.Required"
+                                  placeholder="@field.Def.Placeholder" aria-invalid="@(invalid ? "true" : null)" aria-describedby="@describedBy" data-counter>@field.Value</textarea>
+                        break;
+
+                    case FieldKind.Select:
+                        <label class="label" for="@field.Id">@field.Label @if (field.Required || field.Def.EmptyOption is not null) { <b class="req">*</b> }</label>
+                        <div class="select">
+                            <select id="@field.Id" name="@field.Def.Name" aria-invalid="@(invalid ? "true" : null)" aria-describedby="@describedBy">
+                                @if (field.Def.EmptyOption is not null)
+                                {
+                                    <option value="">@field.Def.EmptyOption</option>
+                                }
+                                @foreach (var option in field.Options)
+                                {
+                                    <option value="@option.Value" selected="@(string.Equals(option.Value, field.Value, StringComparison.OrdinalIgnoreCase))">@option.Text</option>
+                                }
+                            </select>
+                            <svg class="i"><use href="#i-down" /></svg>
+                        </div>
+                        break;
+
+                    default:
+                        string type = field.Def.Kind switch
+                        {
+                            FieldKind.Number => "number",
+                            FieldKind.Url => "url",
+                            FieldKind.Email => "email",
+                            FieldKind.Tel => "tel",
+                            _ => "text"
+                        };
+                        <label class="label" for="@field.Id">@field.Label @if (field.Required) { <b class="req">*</b> }</label>
+                        <input id="@field.Id" name="@field.Def.Name" type="@type" value="@field.Value" maxlength="@field.MaxLength"
+                               min="@field.Min" max="@field.Max" pattern="@field.Def.Pattern" required="@field.Required"
+                               placeholder="@field.Def.Placeholder" inputmode="@(type == "number" ? "numeric" : null)"
+                               aria-invalid="@(invalid ? "true" : null)" aria-describedby="@describedBy"
+                               data-counter="@(field.MaxLength is not null && type == "text" ? "" : null)">
+                        break;
+                }
+
+                @if (invalid)
+                {
+                    <span class="error" id="@(field.Id)_err">@string.Join(" ", field.Errors)</span>
+                }
+                @if (field.Def.Hint is not null)
+                {
+                    <span class="hint" id="@(field.Id)_hint">@field.Def.Hint</span>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="form-actions">
+        @if (Model.BackUrl is not null)
+        {
+            <a class="btn btn-ghost" href="@Model.BackUrl">Vazgeç</a>
+        }
+        <button class="btn btn-primary" type="submit" data-loading-text="Kaydediliyor…">
+            <svg class="i"><use href="#i-check" /></svg><span>Kaydet</span>
+        </button>
+    </div>
+</form>

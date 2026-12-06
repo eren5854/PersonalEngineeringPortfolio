@@ -1,5 +1,8 @@
 using DotNetEnv;
+using ED.GenericRepository;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PersonalEngineeringPortfolio.Context;
 using PersonalEngineeringPortfolio.Extensions;
@@ -7,77 +10,152 @@ using PersonalEngineeringPortfolio.Models;
 using PersonalEngineeringPortfolio.Options;
 using Scrutor;
 
-var builder = WebApplication.CreateBuilder(args);
+// .env dosyasını oku (yalnızca yerelde; dosya yoksa sessizce geçer)
+Env.TraversePath().Load();
 
-// .env dosyasını oku, ortam değişkenlerini configuration'a ekle
-Env.Load();
+var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddEnvironmentVariables();
+
+// Kestrel: "Server: Kestrel" başlığını gizle, istek gövdesini sınırla
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 10 * 1024 * 1024; // 10 MB
+});
 
 // ---------- Veritabanı (PostgreSQL) ----------
 var connectionString = builder.Configuration["DEFAULT_CONNECTION"]
-    ?? throw new InvalidOperationException("DEFAULT_CONNECTION bulunamadı. .env dosyasını kontrol et.");
+    ?? throw new InvalidOperationException("DEFAULT_CONNECTION bulunamadı. .env dosyasını kontrol et (.env.example'a bak).");
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-{
-    options.UseNpgsql(connectionString);
-});
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
 // ---------- Identity ----------
 builder.Services
-    .AddIdentity<AppUser, IdentityRole<Guid>>(options =>
+    .AddIdentityCore<AppUser>(options =>
     {
-        options.Password.RequireNonAlphanumeric = false;
-        options.Password.RequireDigit = false;
-        options.Password.RequiredLength = 6;
-        options.Password.RequireUppercase = false;
-        options.Password.RequireLowercase = false;
+        // Güçlü şifre politikası
+        options.Password.RequiredLength = 10;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequiredUniqueChars = 4;
+
+        options.User.RequireUniqueEmail = true;
         options.SignIn.RequireConfirmedEmail = false; // e-posta onay akışı yok
-        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(1);
-        options.Lockout.MaxFailedAccessAttempts = 5;
+
+        // Kaba kuvvet saldırılarına karşı hesap kilitleme
         options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     })
+    .AddRoles<IdentityRole<Guid>>()
+    .AddSignInManager()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
 // ---------- JWT (HttpOnly cookie'den okunur) ----------
-builder.Services.Configure<JwtOption>(builder.Configuration.GetSection("Jwt"));
+builder.Services
+    .AddOptions<JwtOption>()
+    .Bind(builder.Configuration.GetSection(JwtOption.SectionName))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Issuer) && !string.IsNullOrWhiteSpace(o.Audience),
+        "JWT__ISSUER ve JWT__AUDIENCE tanımlı olmalı.")
+    .Validate(o => System.Text.Encoding.UTF8.GetByteCount(o.SecretKey) >= 64,
+        "JWT__SECRETKEY en az 64 byte olmalı (HMAC-SHA512).")
+    .ValidateOnStart();
+
 builder.Services.AddJwtCookieAuthentication();   // Extensions/AuthenticationExtensions.cs
 
+// ---------- Güvenlik: CSRF, rate limit ----------
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.Name = "portfolio_af";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
+builder.Services.AddPortfolioRateLimiting();      // Extensions/SecurityExtensions.cs
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 6 * 1024 * 1024; // görsel yüklemeleri için üst sınır
+    options.ValueCountLimit = 200;
+});
+
 // ---------- Service ve Repository kayıtları ----------
-// IAuthService -> AuthService, IJwtProvider -> JwtProvider gibi eşleşenleri otomatik ekler.
+// IAuthService -> AuthService, IProjectRepository -> ProjectRepository,
+// ayrıca IRepository<Project> -> ProjectRepository gibi eşleşmeleri otomatik ekler.
 builder.Services.Scan(scan => scan
     .FromAssemblies(typeof(Program).Assembly)
-    .AddClasses(classes => classes.InNamespaces(
-        "PersonalEngineeringPortfolio.Services",
-        "PersonalEngineeringPortfolio.Repositories"), publicOnly: false)
+    .AddClasses(classes => classes
+        .InNamespaces(
+            "PersonalEngineeringPortfolio.Services",
+            "PersonalEngineeringPortfolio.Repositories")
+        .Where(t => !t.IsNested), publicOnly: false)
     .UsingRegistrationStrategy(RegistrationStrategy.Skip)
-    .AsMatchingInterface()
+    // Yalnızca projenin kendi arayüzleri + ED.GenericRepository (IDisposable, IEquatable vb. hariç)
+    .AsImplementedInterfaces(i => i.Namespace is not null && !i.Namespace.StartsWith("System"))
     .WithScopedLifetime());
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddMemoryCache();
+
+// Razor çıktısında Türkçe karakterler (ı, ş, ğ...) entity'ye çevrilmesin; HTML özel karakterleri yine encode edilir
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(options =>
+    options.TextEncoderSettings = new System.Text.Encodings.Web.TextEncoderSettings(System.Text.Unicode.UnicodeRanges.All));
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddControllersWithViews(options =>
+{
+    // Tüm POST/PUT/DELETE isteklerinde CSRF token zorunlu
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    TurkishValidationMessages.Apply(options);
+});
+
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Services.AddHsts(options =>
+    {
+        options.MaxAge = TimeSpan.FromDays(365);
+        options.IncludeSubDomains = true;
+    });
+}
 
 var app = builder.Build();
 
-if (!app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+else
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
-CreateAdminExtension.CreateAdmin(app);
+// Veritabanı migration + ilk admin + varsayılan içerik
+await DatabaseInitializer.InitializeAsync(app);
 
+app.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}");
+app.UseSecurityHeaders();                         // Extensions/SecurityExtensions.cs
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Bu blok kök adresi (/) otomatik olarak HomeController -> Index metoduna bağlar
+// Admin paneli: /admin-panel/{controller}/{action}/{id}
+app.MapAreaControllerRoute(
+    name: "admin",
+    areaName: "Admin",
+    pattern: "admin-panel/{controller=Dashboard}/{action=Index}/{id?}");
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
-
-// Diğer controller'larda [Route] attribute kullanıyorsanız bunu da tutabilirsiniz:
-app.MapControllers();
 
 app.Run();

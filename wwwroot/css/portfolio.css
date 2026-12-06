@@ -1006,3 +1006,40 @@ footer a:hover {
         scroll-behavior: auto
     }
 }
+
+/* ---------- Dinamik içerik eklemeleri (admin panelinden yönetilen alanlar) ---------- */
+.logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 4px
+}
+
+.it .ds {
+    margin: 6px 0 0;
+    color: var(--mut);
+    font-size: .88rem;
+    line-height: 1.5
+}
+
+.card .im img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover
+}
+
+/* Bot tuzağı alanı: ekran dışında, gerçek kullanıcılar görmez */
+.tbody .hp {
+    position: absolute !important;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden
+}
+
+.tbody button:disabled {
+    opacity: .6;
+    cursor: wait
+}

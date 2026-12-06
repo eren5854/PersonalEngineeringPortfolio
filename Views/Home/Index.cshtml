@@ -1,5 +1,48 @@
-﻿@{
+﻿@using PersonalEngineeringPortfolio.Models.ViewModels
+@using System.Text.Json
+@using System.Text.RegularExpressions
+@model HomeViewModel
+@{
     Layout = null;
+    var p = Model.Profile;
+
+    const string defaultPhoto = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' fill='%230a1630'/%3E%3Ccircle cx='100' cy='78' r='34' fill='%231e90ff'/%3E%3Cpath d='M30 190c6-50 40-68 70-68s64 18 70 68z' fill='%231e90ff'/%3E%3C/svg%3E";
+    string[][] palette = [["#1e90ff", "#00d4ff"], ["#ff2e9a", "#1e90ff"], ["#00d4ff", "#5b2cff"], ["#5b2cff", "#ff2e9a"], ["#00d4ff", "#1e90ff"], ["#1e90ff", "#5b2cff"], ["#ff2e9a", "#00d4ff"], ["#5b2cff", "#00d4ff"]];
+
+    var categoryById = Model.ProjectCategories.ToDictionary(c => c.Id);
+    string phoneHref = Regex.Replace(p.Phone ?? string.Empty, "[^0-9+]", "");
+
+    string Initials(string title)
+    {
+        var letters = title.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => char.IsLetterOrDigit(w[0])).Select(w => char.ToUpper(w[0], new System.Globalization.CultureInfo("tr-TR")));
+        var text = string.Concat(letters.Take(4));
+        return text.Length == 0 ? "PRJ" : text;
+    }
+
+    string FooterLabel(SocialPlatform platform) => platform switch
+    {
+        SocialPlatform.LinkedIn => "in",
+        SocialPlatform.GitHub => "Gh",
+        SocialPlatform.Instagram => "Ig",
+        SocialPlatform.X => "X",
+        SocialPlatform.YouTube => "Yt",
+        SocialPlatform.Facebook => "Fb",
+        _ => "↗"
+    };
+
+    // Osiloskop ve daktilo efekti için JS'e verilen veriler (JSON, HTML-güvenli encode edilir)
+    var clientData = new
+    {
+        roles = Model.HeroRoles.Select(r => r.Title),
+        skills = Model.SkillCategories.Select(c => new
+        {
+            channel = c.ChannelCode,
+            name = c.Name,
+            wave = c.WaveType.ToString().ToLowerInvariant(),
+            items = c.Skills.Select(s => s.Name)
+        })
+    };
+    string clientJson = JsonSerializer.Serialize(clientData);
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -7,24 +50,41 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Mühendislik Portfolyo</title>
+    <title>@p.SiteTitle</title>
+    @if (!string.IsNullOrWhiteSpace(p.FooterDescription))
+    {
+        <meta name="description" content="@p.FooterDescription">
+        <meta property="og:description" content="@p.FooterDescription">
+    }
+    <meta property="og:title" content="@p.SiteTitle">
+    <meta property="og:type" content="website">
+    <meta name="theme-color" content="#040a18">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="~/css/portfolio.css" asp-append-version="true" />
 </head>
 
 <body>
     <nav>
-        <a class="logo" href="#ana" aria-label="Ana sayfa">M</a>
-        <button class="burger" aria-label="Menüyü aç"
-                onclick="document.querySelector('.menu').classList.toggle('open')">
+        <a class="logo" href="#ana" aria-label="Ana sayfa">
+            @if (p.LogoImagePath is not null)
+            {
+                <img src="@p.LogoImagePath" alt="">
+            }
+            else
+            {
+                @p.LogoText
+            }
+        </a>
+        <button class="burger" type="button" aria-label="Menüyü aç" aria-expanded="false" id="burger">
             ☰
         </button>
         <ul class="menu">
-            <li><a href="#ana">Ana Sayfa</a></li>
-            <li><a href="#hakkimda">Hakkımda</a></li>
-            <li><a href="#yetenekler">Yetenekler</a></li>
-            <li><a href="#projeler">Projeler</a></li>
-            <li><a href="#iletisim">İletişim</a></li>
+            @foreach (var item in Model.MenuItems)
+            {
+                <li><a href="#@item.Anchor">@item.Title</a></li>
+            }
         </ul>
     </nav>
 
@@ -32,36 +92,29 @@
         <div class="desk">
             <div class="mon">
                 <div class="scr">
-                    <a class="logo" href="#ana" aria-label="Logo">M</a>
-                    <h1>Adınız Soyadınız</h1>
+                    <a class="logo" href="#ana" aria-label="Logo">
+                        @if (p.LogoImagePath is not null)
+                        {
+                            <img src="@p.LogoImagePath" alt="">
+                        }
+                        else
+                        {
+                            @p.LogoText
+                        }
+                    </a>
+                    <h1>@p.FullName</h1>
                     <div class="type" id="type"></div>
                 </div>
             </div>
             <div class="neck"></div>
             <div class="base"></div>
             <div class="keys">
-                <a href="https://www.linkedin.com/in/kullaniciadi" target="_blank" rel="noopener" aria-label="LinkedIn">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M4.98 3.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM3 9.5h4v11H3zm7 0h3.8v1.6h.1c.5-1 1.9-2 3.9-2 4.1 0 4.8 2.6 4.8 6v5.4h-4v-4.8c0-1.300 0-2.900-1.800-2.900s-2 1.400-2 2.800v4.900h-4z" />
-                    </svg>
-                </a>
-                <a href="https://github.com/kullaniciadi" target="_blank" rel="noopener" aria-label="GitHub">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M12 .5a11.5 11.5 0 00-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 015.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0012 .5z" />
-                    </svg>
-                </a>
-                <a href="https://www.instagram.com/kullaniciadi" target="_blank" rel="noopener" aria-label="Instagram">
-                    <svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2">
-                        <rect x="3" y="3" width="18" height="18" rx="5" />
-                        <circle cx="12" cy="12" r="4" />
-                        <circle cx="17.5" cy="6.5" r="1" style="fill:currentColor" />
-                    </svg>
-                </a>
-                <a href="https://x.com/kullaniciadi" target="_blank" rel="noopener" aria-label="X">
-                    <svg viewBox="0 0 24 24">
-                        <path d="M18.2 2h3.3l-7.2 8.300L23 22h-6.700l-5.200-6.800L5 22H1.700l7.700-8.800L1 2h6.900l4.700 6.200zm-1.200 18h1.800L7 3.900H5.100z" />
-                    </svg>
-                </a>
+                @foreach (var link in Model.SocialLinks.Where(s => s.ShowInHero))
+                {
+                    <a href="@link.Url" target="_blank" rel="noopener noreferrer" aria-label="@link.Platform">
+                        <partial name="_SocialIcon" model="link.Platform" />
+                    </a>
+                }
             </div>
         </div>
     </section>
@@ -69,160 +122,185 @@
     <section id="hakkimda">
         <h2>Hakkımda</h2>
         <div class="about">
-            <img class="photo" alt="Fotoğrafım"
-                 src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' fill='%230a1630'/%3E%3Ccircle cx='100' cy='78' r='34' fill='%231e90ff'/%3E%3Cpath d='M30 190c6-50 40-68 70-68s64 18 70 68z' fill='%231e90ff'/%3E%3C/svg%3E">
-            <p>
-                Merhaba, ben elektrik-elektronik mühendisiyim. Gömülü sistemler, güç elektroniği ve otomasyon alanlarında;
-                fikri devre şemasından çalışan prototipe taşımayı seviyorum. Hem donanım hem yazılım tarafında çalışarak
-                ölçülebilir, güvenilir ve bakımı kolay çözümler üretiyorum. Boş zamanlarımda açık kaynak projelere katkı
-                veriyor, yeni teknolojileri atölyemde deniyorum.
-            </p>
+            <img class="photo" alt="@p.FullName" src="@(p.PhotoPath ?? defaultPhoto)">
+            <p>@p.AboutText</p>
         </div>
         <div class="tl">
-            <div>
-                <h3>Eğitim</h3>
-                <div class="wire" data-w>
-                    <svg viewBox="0 0 44 400" preserveAspectRatio="none">
-                        <path class="bg" d="M22 0C44 50 0 100 22 150S0 250 22 300S44 350 22 400" />
-                        <path class="fg" pathLength="1" d="M22 0C44 50 0 100 22 150S0 250 22 300S44 350 22 400" />
-                    </svg>
-                    <div class="it">
-                        <b>2014 – 2018</b>
-                        <h4>Lisans: Elektrik-Elektronik Müh.</h4><span>Üniversite adı</span>
-                    </div>
-                    <div class="it">
-                        <b>2018 – 2020</b>
-                        <h4>Yüksek Lisans: Kontrol Sistemleri</h4><span>Üniversite adı</span>
-                    </div>
-                    <div class="it">
-                        <b>2021</b>
-                        <h4>Gömülü Sistemler Sertifikası</h4><span>Kurum adı</span>
-                    </div>
-                </div>
-            </div>
-            <div>
-                <h3>Çalışma Geçmişi</h3>
-                <div class="wire" data-w>
-                    <svg viewBox="0 0 44 400" preserveAspectRatio="none">
-                        <path class="bg" d="M22 0C44 50 0 100 22 150S0 250 22 300S44 350 22 400" />
-                        <path class="fg" pathLength="1" d="M22 0C44 50 0 100 22 150S0 250 22 300S44 350 22 400" />
-                    </svg>
-                    <div class="it">
-                        <b>2018 – 2020</b>
-                        <h4>Stajyer Mühendis</h4><span>Şirket adı</span>
-                    </div>
-                    <div class="it">
-                        <b>2020 – 2023</b>
-                        <h4>Elektronik Tasarım Mühendisi</h4><span>Şirket adı</span>
-                    </div>
-                    <div class="it">
-                        <b>2023 – Günümüz</b>
-                        <h4>Kıdemli Ar-Ge Mühendisi</h4><span>Şirket adı</span>
+            @foreach (var (title, items) in new (string, IReadOnlyList<TimelineEntityBase>)[] { ("Eğitim", Model.Educations), ("Çalışma Geçmişi", Model.WorkExperiences) })
+            {
+                if (items.Count == 0) continue;
+                <div>
+                    <h3>@title</h3>
+                    <div class="wire" data-w>
+                        <svg viewBox="0 0 44 400" preserveAspectRatio="none">
+                            <path class="bg" d="M22 0C44 50 0 100 22 150S0 250 22 300S44 350 22 400" />
+                            <path class="fg" pathLength="1" d="M22 0C44 50 0 100 22 150S0 250 22 300S44 350 22 400" />
+                        </svg>
+                        @foreach (var item in items)
+                        {
+                            <div class="it">
+                                <b>@item.PeriodText</b>
+                                <h4>@item.Title</h4><span>@item.Organization</span>
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <p class="ds">@item.Description</p>
+                                }
+                            </div>
+                        }
                     </div>
                 </div>
-            </div>
+            }
         </div>
     </section>
 
-    <section id="yetenekler">
-        <h2>Yetenekler</h2>
-        <div class="osc">
-            <div class="oscr">
-                <canvas id="wave"></canvas>
-                <div class="sk" id="sk"></div>
+    @if (Model.SkillCategories.Count > 0)
+    {
+        <section id="yetenekler">
+            <h2>Yetenekler</h2>
+            <div class="osc">
+                <div class="oscr">
+                    <canvas id="wave"></canvas>
+                    <div class="sk" id="sk"></div>
+                </div>
+                <div class="panel">
+                    <div class="btns" id="knobs"></div>
+                    <div class="sw">
+                        <button id="prev" type="button" aria-label="Önceki kategori">◀</button><button id="next" type="button" aria-label="Sonraki kategori">▶</button>
+                    </div>
+                </div>
             </div>
-            <div class="panel">
-                <div class="btns" id="knobs"></div>
-                <div class="sw">
-                    <button id="prev" aria-label="Önceki kategori">◀</button><button id="next"
-                                                                                 aria-label="Sonraki kategori">
-                    ▶
-                </button>
+        </section>
+    }
+
+    <section id="projeler">
+        <h2>Projeler</h2>
+        <div class="filt" id="filt">
+            <button class="on" type="button" data-f="all">Tümü</button>@foreach (var category in Model.ProjectCategories)
+            {<button type="button" data-f="@category.Slug">@category.Name</button>}
+        </div>
+        <div class="grid" id="grid">
+            @for (int i = 0; i < Model.Projects.Count; i++)
+            {
+                var project = Model.Projects[i];
+                var category = project.ProjectCategoryId is Guid cid && categoryById.TryGetValue(cid, out var c) ? c : null;
+                var colors = palette[i % palette.Length];
+                <article class="card" data-c="@category?.Slug">
+                    <div class="im" style="--c1:@colors[0];--c2:@colors[1]">
+                        @if (project.ImagePath is not null)
+                        {
+                            <img src="@project.ImagePath" alt="@project.Title" loading="lazy">
+                        }
+                        else
+                        {
+                            @Initials(project.Title)
+                        }
+                    </div>
+                    <div class="in">
+                        <small>@category?.Name</small>
+                        <h3>@project.Title</h3>
+                        <a href="@project.Url" target="_blank" rel="noopener noreferrer">Projeyi gör</a>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section id="iletisim">
+        <h2>İletişim</h2>
+        <div class="term">
+            <div class="tb"><i></i><i></i><i></i><em>kullanici@portfolyo:~/iletisim</em></div>
+            <div class="tinfo">
+                <div><span>$</span> cat iletisim.txt</div>
+                <div>eposta : <a href="mailto:@p.Email">@p.Email</a></div>
+                @if (!string.IsNullOrWhiteSpace(p.Phone))
+                {
+                    <div>telefon: <a href="tel:@phoneHref">@p.Phone</a></div>
+                }
+            </div>
+            <form class="tbody" id="form" method="post" action="/contact" novalidate>
+                @Html.AntiForgeryToken()
+                <label><span>isim&gt;</span><input name="n" required minlength="2" maxlength="100" autocomplete="name"></label>
+                <label><span>eposta&gt;</span><input name="e" type="email" required maxlength="150" autocomplete="email"></label>
+                <label><span>mesaj&gt;</span><textarea name="m" rows="4" required minlength="10" maxlength="2000"></textarea></label>
+                <label class="hp" aria-hidden="true"><span>web&gt;</span><input name="website" tabindex="-1" autocomplete="off"></label>
+                <button type="submit">./gonder.sh</button>
+                <div id="out" aria-live="polite"></div>
+            </form>
+        </div>
+    </section>
+
+    <footer>
+        <div class="fg">
+            <div>
+                <a class="logo" href="#ana" aria-label="Yukarı">
+                    @if (p.LogoImagePath is not null)
+                    {
+                        <img src="@p.LogoImagePath" alt="">
+                    }
+                    else
+                    {
+                        @p.LogoText
+                    }
+                </a>
+                @if (!string.IsNullOrWhiteSpace(p.FooterDescription))
+                {
+                    <p style="margin-top:14px">@p.FooterDescription</p>
+                }
+            </div>
+            <div>
+                <h5>Sayfalar</h5>
+                <ul>
+                    @foreach (var item in Model.MenuItems)
+                    {
+                        <li><a href="#@item.Anchor">@item.Title</a></li>
+                    }
+                </ul>
+            </div>
+            @if (Model.Expertises.Count > 0)
+            {
+                <div>
+                    <h5>Uzmanlık</h5>
+                    <ul>
+                        @foreach (var expertise in Model.Expertises)
+                        {
+                            <li>@expertise.Title</li>
+                        }
+                    </ul>
+                </div>
+            }
+            <div>
+                <h5>İletişim</h5>
+                <ul>
+                    <li>@p.Email</li>
+                    @if (!string.IsNullOrWhiteSpace(p.Phone))
+                    {
+                        <li>@p.Phone</li>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(p.Address))
+                    {
+                        <li>@p.Address</li>
+                    }
+                </ul>
+                <div class="soc">
+                    @foreach (var link in Model.SocialLinks.Where(s => s.ShowInFooter))
+                    {
+                        <a href="@link.Url" target="_blank" rel="noopener noreferrer" aria-label="@link.Platform">@FooterLabel(link.Platform)</a>
+                    }
+                </div>
             </div>
         </div>
-    </div>
-</section>
+        <div class="copy">
+            <span>© <span id="yr"></span> @p.FullName. Tüm hakları saklıdır.</span>
+            @if (!string.IsNullOrWhiteSpace(p.FooterSlogan))
+            {
+                <span>@p.FooterSlogan</span>
+            }
+        </div>
+    </footer>
+    <button id="top" type="button" aria-label="Yukarı çık">↑</button>
 
-<section id="projeler">
-    <h2>Projeler</h2>
-    <div class="filt" id="filt">
-        <button class="on" data-f="all">Tümü</button><button data-f="gomulu">Gömülü</button><button data-f="guc">
-        Güç
-    </button><button data-f="yazilim">Yazılım</button><button data-f="otomasyon">Otomasyon</button>
-</div>
-<div class="grid" id="grid"></div>
-</section>
-
-<section id="iletisim">
-    <h2>İletişim</h2>
-    <div class="term">
-        <div class="tb"><i></i><i></i><i></i><em>kullanici@portfolyo:~/iletisim</em></div>
-        <div class="tinfo">
-            <div><span>$</span> cat iletisim.txt</div>
-            <div>eposta : <a href="mailto:ornek@eposta.com">ornek@eposta.com</a></div>
-            <div>telefon: <a href="tel:+905000000000">+90 5xx xxx xx xx</a></div>
-        </div>
-        <form class="tbody" id="form">
-            <label><span>isim&gt;</span><input name="n" required autocomplete="name"></label>
-            <label><span>eposta&gt;</span><input name="e" type="email" required autocomplete="email"></label>
-            <label><span>mesaj&gt;</span><textarea name="m" rows="4" required></textarea></label>
-            <button>./gonder.sh</button>
-            <div id="out"></div>
-        </form>
-    </div>
-</section>
-
-<footer>
-    <div class="fg">
-        <div>
-            <a class="logo" href="#ana" aria-label="Yukarı">M</a>
-            <p style="margin-top:14px">
-                Gömülü sistemler, güç elektroniği ve otomasyon alanında çözümler geliştiren bir
-                elektrik-elektronik mühendisi.
-            </p>
-        </div>
-        <div>
-            <h5>Sayfalar</h5>
-            <ul>
-                <li><a href="#ana">Ana Sayfa</a></li>
-                <li><a href="#hakkimda">Hakkımda</a></li>
-                <li><a href="#yetenekler">Yetenekler</a></li>
-                <li><a href="#projeler">Projeler</a></li>
-                <li><a href="#iletisim">İletişim</a></li>
-            </ul>
-        </div>
-        <div>
-            <h5>Uzmanlık</h5>
-            <ul>
-                <li>Devre tasarımı</li>
-                <li>PCB ve prototip</li>
-                <li>Gömülü yazılım</li>
-                <li>Endüstriyel otomasyon</li>
-            </ul>
-        </div>
-        <div>
-            <h5>İletişim</h5>
-            <ul>
-                <li>ornek@eposta.com</li>
-                <li>+90 5xx xxx xx xx</li>
-                <li>İstanbul, Türkiye</li>
-            </ul>
-            <div class="soc">
-                <a href="#" aria-label="LinkedIn">in</a><a href="#" aria-label="GitHub">Gh</a><a href="#"
-                                                                                                 aria-label="X">X</a>
-            </div>
-        </div>
-    </div>
-    <div class="copy">
-        <span>© <span id="yr"></span> Adınız Soyadınız. Tüm hakları saklıdır.</span><span>
-        Elektrikle
-        çalışır, kodla yaşar.
-    </span>
-</div>
-</footer>
-<button id="top" aria-label="Yukarı çık">↑</button>
-
-<script src="~/js/portfolio.js" asp-append-version="true"></script>
+    <script id="portfolio-data" type="application/json">@Html.Raw(clientJson)</script>
+    <script src="~/js/portfolio.js" asp-append-version="true"></script>
 </body>
 
 </html>

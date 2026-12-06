@@ -1,0 +1,163 @@
+@model CrudIndexViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Section"] = Model.Section;
+    int activeCount = Model.Rows.Count(r => r.IsActive);
+}
+
+<section class="page-head">
+    <div>
+        <h1>@Model.Title</h1>
+        @if (Model.Description is not null)
+        {
+            <p>@Model.Description</p>
+        }
+    </div>
+    <div class="page-actions">
+        @if (Model.CanCreate)
+        {
+            <a class="btn btn-primary" asp-action="Create">
+                <svg class="i"><use href="#i-plus" /></svg><span>Yeni ekle</span>
+            </a>
+        }
+        else
+        {
+            <span class="pill pill-warn" title="Yeni eklemek için mevcut bir kaydı silin">
+                <svg class="i"><use href="#i-info" /></svg>Limit doldu (@Model.MaxItems/@Model.MaxItems)
+            </span>
+        }
+    </div>
+</section>
+
+<div class="panel">
+    <div class="panel-toolbar">
+        <label class="search">
+            <svg class="i"><use href="#i-search" /></svg>
+            <input type="search" placeholder="Listede ara…" data-table-search="#crudTable" aria-label="Listede ara">
+        </label>
+        <div class="toolbar-meta">
+            <span class="pill">@Model.Rows.Count kayıt</span>
+            <span class="pill pill-ok">@activeCount yayında</span>
+            @if (Model.Rows.Count - activeCount > 0)
+            {
+                <span class="pill pill-muted">@(Model.Rows.Count - activeCount) gizli</span>
+            }
+            @if (Model.MaxItems is int max)
+            {
+                <span class="pill pill-muted">en fazla @max</span>
+            }
+        </div>
+    </div>
+
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty">
+            <div class="empty-icon"><svg class="i"><use href="#i-inbox" /></svg></div>
+            <h3>Henüz @Model.ItemName yok</h3>
+            <p>@(Model.EmptyHint ?? "İlk kaydı ekleyerek başlayın.")</p>
+            @if (Model.CanCreate)
+            {
+                <a class="btn btn-primary" asp-action="Create"><svg class="i"><use href="#i-plus" /></svg><span>Yeni ekle</span></a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table" id="crudTable">
+                <thead>
+                    <tr>
+                        <th class="col-order" scope="col"><span class="sr-only">Sıra</span></th>
+                        @foreach (var header in Model.Headers)
+                        {
+                            <th scope="col">@header</th>
+                        }
+                        <th scope="col">Durum</th>
+                        <th class="col-actions" scope="col"><span class="sr-only">İşlemler</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr class="@(row.IsActive ? "" : "is-hidden")" data-search="@row.SearchText">
+                            <td class="col-order" data-label="Sıra">
+                                <div class="order-btns">
+                                    <form method="post" asp-action="Move" asp-route-id="@row.Id" asp-route-up="true">
+                                        <button class="icon-btn xs" type="submit" disabled="@(!row.CanMoveUp)" aria-label="Yukarı taşı" title="Yukarı taşı">
+                                            <svg class="i"><use href="#i-up" /></svg>
+                                        </button>
+                                    </form>
+                                    <form method="post" asp-action="Move" asp-route-id="@row.Id" asp-route-up="false">
+                                        <button class="icon-btn xs" type="submit" disabled="@(!row.CanMoveDown)" aria-label="Aşağı taşı" title="Aşağı taşı">
+                                            <svg class="i"><use href="#i-down" /></svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                            @foreach (var cell in row.Cells)
+                            {
+                                <td data-label="@cell.Header">
+                                    @switch (cell.Kind)
+                                    {
+                                        case CellKind.Strong:
+                                            <a class="cell-strong" asp-action="Edit" asp-route-id="@row.Id">@cell.Value</a>
+                                            break;
+                                        case CellKind.Mono:
+                                            <code class="cell-mono">@cell.Value</code>
+                                            break;
+                                        case CellKind.Muted:
+                                            <span class="cell-muted">@cell.Value</span>
+                                            break;
+                                        case CellKind.Badge:
+                                            <span class="tag">@cell.Value</span>
+                                            break;
+                                        case CellKind.Link:
+                                            <a class="cell-link" href="@cell.Value" target="_blank" rel="noopener noreferrer" title="@cell.Value">
+                                                @(cell.Value?.Replace("https://", "").Replace("http://", "").TrimEnd('/'))
+                                                <svg class="i"><use href="#i-external" /></svg>
+                                            </a>
+                                            break;
+                                        case CellKind.Image:
+                                            @if (string.IsNullOrEmpty(cell.Value))
+                                            {
+                                                <span class="thumb thumb-empty"><svg class="i"><use href="#i-image" /></svg></span>
+                                            }
+                                            else
+                                            {
+                                                <img class="thumb" src="@cell.Value" alt="" loading="lazy">
+                                            }
+                                            break;
+                                        default:
+                                            <span>@cell.Value</span>
+                                            break;
+                                    }
+                                </td>
+                            }
+                            <td data-label="Durum">
+                                <form method="post" asp-action="Toggle" asp-route-id="@row.Id">
+                                    <button type="submit" class="status @(row.IsActive ? "on" : "off")" title="@(row.IsActive ? "Yayından kaldırmak için tıklayın" : "Yayına almak için tıklayın")">
+                                        <i></i>@(row.IsActive ? "Yayında" : "Gizli")
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <a class="icon-btn" asp-action="Edit" asp-route-id="@row.Id" aria-label="Düzenle" title="Düzenle">
+                                        <svg class="i"><use href="#i-edit" /></svg>
+                                    </a>
+                                    <form method="post" asp-action="Delete" asp-route-id="@row.Id"
+                                          data-confirm="Bu @Model.ItemName kalıcı olarak silinecek. Bu işlem geri alınamaz.">
+                                        <button class="icon-btn danger" type="submit" aria-label="Sil" title="Sil">
+                                            <svg class="i"><use href="#i-trash" /></svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="no-results" hidden>Aramanızla eşleşen kayıt bulunamadı.</p>
+        </div>
+    }
+</div>

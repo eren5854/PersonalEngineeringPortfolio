@@ -1,0 +1,138 @@
+@using PersonalEngineeringPortfolio.Areas.Admin.Controllers
+@{
+    string section = ViewData["Section"] as string ?? "";
+    int unread = ViewData["UnreadCount"] as int? ?? 0;
+    string userName = User.FindFirst("UserName")?.Value ?? "admin";
+    string? toastJson = TempData[AdminControllerBase.ToastKey] as string;
+
+    var groups = new (string Title, (string Controller, string Label, string Icon)[] Items)[]
+    {
+        ("Genel", [("Dashboard", "Dashboard", "dashboard"), ("Messages", "Mesajlar", "mail")]),
+        ("Ana Sayfa", [("Profile", "Site Profili", "user"), ("HeroRoles", "Unvanlar", "type"), ("MenuItems", "Menü", "menu"), ("SocialLinks", "Sosyal Medya", "share")]),
+        ("Hakkımda", [("Educations", "Eğitim", "school"), ("Experiences", "Çalışma Geçmişi", "briefcase")]),
+        ("Yetenekler", [("SkillCategories", "Kanallar", "wave"), ("Skills", "Yetenekler", "chip")]),
+        ("Projeler", [("ProjectCategories", "Kategoriler", "folder"), ("Projects", "Projeler", "projects")]),
+        ("Footer", [("Expertises", "Uzmanlık Alanları", "star")]),
+    };
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#040a18">
+    <title>@(ViewData["Title"] ?? "Admin") · Yönetim Paneli</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true">
+</head>
+<body>
+    <partial name="_Icons" />
+
+    <div class="shell">
+        <aside class="sidebar" id="sidebar" aria-label="Yönetim menüsü">
+            <div class="brand">
+                <span class="brand-mark">M</span>
+                <div class="brand-text">
+                    <strong>Portfolyo</strong>
+                    <small>yönetim paneli</small>
+                </div>
+                <button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="Menüyü kapat">
+                    <svg class="i"><use href="#i-x" /></svg>
+                </button>
+            </div>
+
+            <nav class="nav">
+                @foreach (var group in groups)
+                {
+                    <div class="nav-group">
+                        <span class="nav-title">@group.Title</span>
+                        @foreach (var item in group.Items)
+                        {
+                            bool active = string.Equals(section, item.Controller, StringComparison.OrdinalIgnoreCase);
+                            <a class="nav-link @(active ? "active" : "")" asp-area="Admin" asp-controller="@item.Controller" asp-action="Index"
+                               aria-current="@(active ? "page" : null)">
+                                <svg class="i"><use href="#i-@item.Icon" /></svg>
+                                <span>@item.Label</span>
+                                @if (item.Controller == "Messages" && unread > 0)
+                                {
+                                    <em class="nav-badge" aria-label="@unread okunmamış">@(unread > 99 ? "99+" : unread)</em>
+                                }
+                            </a>
+                        }
+                    </div>
+                }
+            </nav>
+
+            <div class="sidebar-foot">
+                <a class="nav-link @(section == "Account" ? "active" : "")" asp-area="Admin" asp-controller="Account" asp-action="Index">
+                    <svg class="i"><use href="#i-lock" /></svg><span>Hesap &amp; Güvenlik</span>
+                </a>
+                <form method="post" action="/logout">
+                    @Html.AntiForgeryToken()
+                    <button class="nav-link danger" type="submit">
+                        <svg class="i"><use href="#i-logout" /></svg><span>Çıkış Yap</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+        <div class="backdrop" data-sidebar-close></div>
+
+        <div class="main">
+            <header class="topbar">
+                <button class="icon-btn menu-toggle" type="button" data-sidebar-open aria-label="Menüyü aç" aria-controls="sidebar">
+                    <svg class="i"><use href="#i-menu" /></svg>
+                </button>
+                <div class="topbar-title">
+                    <span class="crumb">@(ViewData["Crumb"] ?? "Yönetim")</span>
+                    <strong>@(ViewData["Title"] ?? "Dashboard")</strong>
+                </div>
+                <div class="topbar-actions">
+                    <a class="btn btn-ghost btn-sm hide-xs" href="/" target="_blank" rel="noopener">
+                        <svg class="i"><use href="#i-external" /></svg><span>Siteyi görüntüle</span>
+                    </a>
+                    <a class="user-chip" asp-area="Admin" asp-controller="Account" asp-action="Index" title="Hesap ayarları">
+                        <span class="avatar">@(userName.Length > 0 ? userName[..1].ToUpperInvariant() : "A")</span>
+                        <span class="hide-sm">@userName</span>
+                    </a>
+                </div>
+            </header>
+
+            <main class="content" id="content">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    @* Onay penceresi (silme vb. işlemler için) *@
+    <div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+        <div class="modal-card">
+            <div class="modal-icon"><svg class="i"><use href="#i-alert" /></svg></div>
+            <h3 id="confirmTitle">Emin misiniz?</h3>
+            <p id="confirmText">Bu işlem geri alınamaz.</p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" data-modal-cancel>Vazgeç</button>
+                <button type="button" class="btn btn-danger" data-modal-ok>Evet, devam et</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite">
+        @if (!string.IsNullOrEmpty(toastJson))
+        {
+            var toast = System.Text.Json.JsonDocument.Parse(toastJson).RootElement;
+            string type = toast.GetProperty("type").GetString() ?? "success";
+            <div class="toast toast-@type" role="status">
+                <svg class="i"><use href="#i-@(type == "error" ? "alert" : type == "info" ? "info" : "check")" /></svg>
+                <span>@toast.GetProperty("message").GetString()</span>
+                <button type="button" class="toast-close" aria-label="Kapat"><svg class="i"><use href="#i-x" /></svg></button>
+            </div>
+        }
+    </div>
+
+    <script src="~/js/admin.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

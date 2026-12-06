@@ -1,0 +1,121 @@
+@model AccountViewModel
+@{
+    ViewData["Title"] = "Hesap & Güvenlik";
+    ViewData["Section"] = "Account";
+    var formErrors = ViewData.ModelState[string.Empty]?.Errors.Select(e => e.ErrorMessage).ToList() ?? [];
+}
+
+<section class="page-head">
+    <div>
+        <h1>Hesap &amp; Güvenlik</h1>
+        <p>Giriş bilgilerinizi ve şifrenizi yönetin.</p>
+    </div>
+</section>
+
+@if (formErrors.Count > 0)
+{
+    <div class="alert alert-error" role="alert">
+        <svg class="i"><use href="#i-alert" /></svg>
+        <div>@foreach (var e in formErrors) { <div>@e</div> }</div>
+    </div>
+}
+
+<div class="account-grid">
+    <form method="post" asp-action="UpdateProfile" class="panel form-panel" novalidate>
+        <header class="panel-head">
+            <div>
+                <h2>Giriş bilgileri</h2>
+                <p>Kullanıcı adı veya e-posta ile giriş yapabilirsiniz.</p>
+            </div>
+            <span class="panel-icon"><svg class="i"><use href="#i-user" /></svg></span>
+        </header>
+
+        <div class="field">
+            <label class="label" asp-for="Profile.UserName"></label>
+            <input asp-for="Profile.UserName" autocomplete="username" maxlength="50">
+            <span class="error" asp-validation-for="Profile.UserName"></span>
+        </div>
+        <div class="field">
+            <label class="label" asp-for="Profile.Email"></label>
+            <input asp-for="Profile.Email" autocomplete="email" maxlength="150">
+            <span class="error" asp-validation-for="Profile.Email"></span>
+        </div>
+        <div class="field">
+            <label class="label" asp-for="Profile.CurrentPassword"></label>
+            <div class="pw">
+                <input asp-for="Profile.CurrentPassword" autocomplete="current-password" value="">
+                <button type="button" class="icon-btn xs" data-pw-toggle aria-label="Şifreyi göster"><svg class="i"><use href="#i-eye" /></svg></button>
+            </div>
+            <span class="hint">Değişikliği onaylamak için gereklidir.</span>
+            <span class="error" asp-validation-for="Profile.CurrentPassword"></span>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit" data-loading-text="Kaydediliyor…"><svg class="i"><use href="#i-check" /></svg><span>Bilgileri güncelle</span></button>
+        </div>
+    </form>
+
+    <form method="post" asp-action="ChangePassword" class="panel form-panel" id="password" novalidate>
+        <header class="panel-head">
+            <div>
+                <h2>Şifre değiştir</h2>
+                <p>Şifre değişince diğer tüm cihazlardaki oturumlar kapanır.</p>
+            </div>
+            <span class="panel-icon"><svg class="i"><use href="#i-lock" /></svg></span>
+        </header>
+
+        <div class="field">
+            <label class="label" asp-for="Password.CurrentPassword"></label>
+            <div class="pw">
+                <input asp-for="Password.CurrentPassword" autocomplete="current-password" value="">
+                <button type="button" class="icon-btn xs" data-pw-toggle aria-label="Şifreyi göster"><svg class="i"><use href="#i-eye" /></svg></button>
+            </div>
+            <span class="error" asp-validation-for="Password.CurrentPassword"></span>
+        </div>
+        <div class="field">
+            <label class="label" asp-for="Password.NewPassword"></label>
+            <div class="pw">
+                <input asp-for="Password.NewPassword" autocomplete="new-password" value="" data-strength="#pwStrength">
+                <button type="button" class="icon-btn xs" data-pw-toggle aria-label="Şifreyi göster"><svg class="i"><use href="#i-eye" /></svg></button>
+            </div>
+            <div class="strength" id="pwStrength" aria-live="polite">
+                <div class="strength-bar"><span></span></div>
+                <ul class="strength-rules">
+                    <li data-rule="len">En az 10 karakter</li>
+                    <li data-rule="upper">Büyük harf</li>
+                    <li data-rule="lower">Küçük harf</li>
+                    <li data-rule="digit">Rakam</li>
+                    <li data-rule="symbol">Özel karakter</li>
+                </ul>
+            </div>
+            <span class="error" asp-validation-for="Password.NewPassword"></span>
+        </div>
+        <div class="field">
+            <label class="label" asp-for="Password.ConfirmPassword"></label>
+            <div class="pw">
+                <input asp-for="Password.ConfirmPassword" autocomplete="new-password" value="">
+                <button type="button" class="icon-btn xs" data-pw-toggle aria-label="Şifreyi göster"><svg class="i"><use href="#i-eye" /></svg></button>
+            </div>
+            <span class="error" asp-validation-for="Password.ConfirmPassword"></span>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit" data-loading-text="Değiştiriliyor…"><svg class="i"><use href="#i-lock" /></svg><span>Şifreyi değiştir</span></button>
+        </div>
+    </form>
+</div>
+
+<section class="panel security-tips">
+    <header class="panel-head">
+        <div>
+            <h2>Güvenlik önlemleri</h2>
+            <p>Bu panelde aktif olan korumalar</p>
+        </div>
+    </header>
+    <ul class="tips">
+        <li><svg class="i"><use href="#i-check" /></svg>Oturum anahtarı JavaScript'in erişemediği HttpOnly, SameSite=Strict bir çerezde tutulur.</li>
+        <li><svg class="i"><use href="#i-check" /></svg>5 hatalı denemeden sonra hesap 15 dakika kilitlenir; ayrıca IP başına deneme sınırı vardır.</li>
+        <li><svg class="i"><use href="#i-check" /></svg>Tüm formlar CSRF token ile korunur, içerik güvenlik politikası (CSP) uygulanır.</li>
+        <li><svg class="i"><use href="#i-check" /></svg>Yüklenen görsellerin türü ve içeriği doğrulanır, rastgele adla saklanır.</li>
+    </ul>
+</section>
