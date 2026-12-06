@@ -1,0 +1,10 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: personal-engineering-portfolio
+    container_name: personal-engineering-portfolio-container
+    restart: unless-stopped
+    ports:
+      - 54001:8080
